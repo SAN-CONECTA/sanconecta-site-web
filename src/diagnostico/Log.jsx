@@ -5,6 +5,7 @@ import { BLOCO_BY_ID, EVID, RISK, STATUS, evKey, labelOf, rkKey } from './catalo
 import { csvDownload } from './exportCsv'
 import { GEMI_QUESTOES } from './gemiDados'
 import { DLP_CHAVE_POR_NOME, DLP_SECOES } from './dlpDados'
+import { LEV_CRIT_POR_ID, LEV_NOTAS, levChaves } from './levDados'
 import { errMsg, fmtTs } from './util'
 
 const CAMPOS = {
@@ -26,6 +27,16 @@ function campoLabel(blocoId, c) {
     const [, id, campo] = c.split('.')
     const q = GEMI_QUESTOES.find((x) => x.id === id)
     return `Fase Inicial ${id} ${q ? q.t : ''}: ${campo === 'nota' ? 'nota (0 a 4)' : campo === 'obs' ? 'observação' : campo === 'opcoes' ? 'opções marcadas' : 'resposta'}`
+  }
+  if (c.startsWith('lev.')) {
+    const p = c.split('.')
+    const cr = LEV_CRIT_POR_ID[p[1]]
+    if (p[2] === 'n') {
+      const rq = cr && cr.reqs.find((r) => r.k === p[3])
+      return `Levantamento ${cr ? cr.cod : p[1]}: nota de ${rq ? `${rq.cod} ${rq.t}` : p[3]}`
+    }
+    const x = cr && levChaves(cr).find((k) => k.key === p[2])
+    return `Levantamento ${x ? x.nome : p[1]}`
   }
   if (c.startsWith('dlp.')) {
     const p = c.split('.')
@@ -52,6 +63,14 @@ function campoLabel(blocoId, c) {
 function valorLabel(c, v) {
   if (v === '' || v === undefined) return '(vazio)'
   if (c.startsWith('gemi.') && c.endsWith('.nota')) return `${v} pt${v === '1' ? '' : 's'}`
+  if (c.startsWith('lev.')) {
+    const p = c.split('.')
+    if (p[2] === 'n') return (LEV_NOTAS.find((n) => n[0] === v) || [v, v])[1]
+    const cr = LEV_CRIT_POR_ID[p[1]]
+    const x = cr && levChaves(cr).find((k) => k.key === p[2])
+    if (x && x.flag) return v === '1' ? 'Marcado' : 'Desmarcado'
+    if (x && x.opc) return (x.opc.find((q) => q[0] === v) || [v, v])[1]
+  }
   if (c.startsWith('dlp.')) {
     const p = c.split('.')
     const x = DLP_CHAVE_POR_NOME[`${p[1]}.${p[2]}`]

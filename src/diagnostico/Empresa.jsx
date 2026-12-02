@@ -11,6 +11,8 @@ import Gemi from './Gemi'
 import PainelGemi from './PainelGemi'
 import Simulacao from './Simulacao'
 import Dlp from './Dlp'
+import Lev from './Lev'
+import PainelLev from './PainelLev'
 import Acessos from './Acessos'
 import Log from './Log'
 
@@ -22,6 +24,7 @@ const TABS = [
   ['ge', 'Maturidade de gestão empresarial'],
   ['acessos', 'Empresa e acessos'],
   ['sim', 'Simulação Prejuízo'],
+  ['lev', 'Levantamento'],
   ['dlp', 'DLP'],
   ['log', 'Log de alterações'],
 ]
@@ -31,12 +34,14 @@ const ANTIGAS = { gestao: 'ge', itens: 'painel' }
 const SO_STAFF = ['log']
 const DO_RAPIDO = ['painel', 'gemi', 'sim', 'dlp', 'acessos', 'log']
 const DO_COMPLETO = ['painel', 'ti', 'al', 'ge', 'sim', 'dlp', 'acessos', 'log']
+const DO_LEV = ['painel', 'lev', 'sim', 'dlp', 'acessos', 'log']
 
 const ICONS = {
   painel: <><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /></>,
   ti: <><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></>,
   sim: <><path d="M12 2v20M17 6.5C17 4.6 14.8 3.5 12 3.5S7 4.6 7 6.5 9 9.4 12 10s5 1.4 5 3.5-2.2 3-5 3-5-1.1-5-3" /></>,
   gemi: <><path d="M13 2 3 14h9l-1 8 10-12h-9z" /></>,
+  lev: <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>,
   dlp: <><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z" /><path d="m9 12 2 2 4-4" /></>,
   al: <><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" /></>,
   ge: <><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" /></>,
@@ -61,6 +66,7 @@ export default function Empresa({ id, tab, session }) {
   const [blocos, setBlocos] = useState(null)
   const [gemi, setGemi] = useState(null)
   const [dlp, setDlp] = useState(null)
+  const [lev, setLev] = useState(null)
   const [sim, setSim] = useState(null)
   const [verSim, setVerSim] = useState(!!staff)
   const [papel, setPapel] = useState(staff ? 'staff' : undefined)
@@ -95,6 +101,7 @@ export default function Empresa({ id, tab, session }) {
     const offItens = onSnapshot(collection(db, 'empresas', id, 'itens'), mapa(setItens), onErr)
     const offBlocos = onSnapshot(collection(db, 'empresas', id, 'blocos'), mapa(setBlocos), onErr)
     const offGemi = onSnapshot(collection(db, 'empresas', id, 'gemi'), mapa(setGemi), onErr)
+    const offLev = onSnapshot(collection(db, 'empresas', id, 'lev'), mapa(setLev), onErr)
     // DLP: a equipe lê a coleção toda (inclui 'notas'); o cliente lê só as seções s1..s7 (as regras negam 'notas' a ele).
     let offDlp = () => {}
     if (staff) {
@@ -146,20 +153,22 @@ export default function Empresa({ id, tab, session }) {
       offBlocos()
       offGemi()
       offDlp()
+      offLev()
       offSim()
     }
   }, [id, staff, email])
 
   const tabReal = ANTIGAS[tab] || tab
   const rapido = !!emp && emp.modo === 'rapido'
-  const abas = rapido ? DO_RAPIDO : DO_COMPLETO
+  const levantamento = !!emp && emp.modo === 'levantamento'
+  const abas = levantamento ? DO_LEV : rapido ? DO_RAPIDO : DO_COMPLETO
   const visivel = (k) => staff || (!SO_STAFF.includes(k) && (k !== 'sim' || verSim))
   const activeTab = abas.includes(tabReal) && visivel(tabReal) ? tabReal : 'painel'
   const canEdit = staff
   // Cliente vinculado à empresa preenche respostas e situação da evidência (v1.7), exceto em empresa arquivada.
   const canAnswer = !!emp && (staff || (papel === 'leitura' && !emp.arquivada))
 
-  if (emp === undefined || ((itens === null || blocos === null || gemi === null || dlp === null || sim === null) && emp !== null) || papel === undefined) {
+  if (emp === undefined || ((itens === null || blocos === null || gemi === null || dlp === null || lev === null || sim === null) && emp !== null) || papel === undefined) {
     return <p className="dg-muted">Carregando empresa…</p>
   }
   if (emp === null || (!staff && !papel)) {
@@ -208,7 +217,7 @@ export default function Empresa({ id, tab, session }) {
               {countOf(k) && <span className="dg-nav-n dg-mono" title="Blocos concluídos">{countOf(k)}</span>}
             </button>
           ))}
-          <button type="button" className="dg-nav-csv" onClick={() => exportCsv(emp, blocos, itens, gemi)}>
+          <button type="button" className="dg-nav-csv" onClick={() => exportCsv(emp, blocos, itens, gemi, lev)}>
             <Icon k="csv" />
             <span>Exportar CSV</span>
           </button>
@@ -226,8 +235,10 @@ export default function Empresa({ id, tab, session }) {
           </div>
         </header>
 
+        {activeTab === 'painel' && levantamento && <PainelLev lev={lev} emp={emp} onAbrir={() => go(`/e/${id}/lev`)} />}
+        {activeTab === 'lev' && <Lev key={emp.id} empId={id} emp={emp} lev={lev} canEdit={canEdit} canAnswer={canAnswer} user={user} />}
         {activeTab === 'painel' && rapido && <PainelGemi gemi={gemi} emp={emp} onAbrir={() => go(`/e/${id}/gemi`)} />}
-        {activeTab === 'painel' && !rapido && (
+        {activeTab === 'painel' && !rapido && !levantamento && (
           <Painel
             blocos={blocos}
             emp={emp}

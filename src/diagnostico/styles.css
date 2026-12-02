@@ -413,3 +413,18 @@ td select { min-height: 34px; width: auto; }
 .dg-cob-tag.dg-cob-bloqueia { background: #dff3e8; color: #17613c; }
 .dg-cob-tag.dg-cob-parcial, .dg-cob-tag.dg-cob-audita { background: #fbefd5; color: #8a5a12; }
 .dg-cob-tag.dg-cob-nao { background: #f8dfda; color: #8c2815; }
+
+/* Fase de Levantamento (v1.25) */
+.dg-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.dg-grid2 .dg-card { margin-bottom: 0; }
+.dg-lev-crit { border-top: 1px solid var(--line); padding: 4px 0; }
+.dg-lev-crit-h { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 4px; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; color: inherit; flex-wrap: wrap; }
+.dg-lev-crit-h:hover { background: #f3f6f9; }
+.dg-lev-cod { font-family: ui-monospace, monospace; font-size: 12.5px; color: #6b7785; }
+.dg-lev-q { flex: 1 1 200px; font-weight: 500; }
+.dg-lev-alerta { background: #f8dfda; color: #8c2815; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; margin-left: 8px; }
+.dg-lev-corpo { padding: 4px 8px 14px 22px; display: grid; gap: 14px; }
+.dg-lev-req { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; }
+.dg-lev-reqt { margin: 0; }
+.dg-lev-grid { display: grid; grid-template-columns: 1fr minmax(220px, 320px); gap: 12px; align-items: end; }
+@media (max-width: 640px) { .dg-lev-grid { grid-template-columns: 1fr; } .dg-lev-corpo { padding-left: 6px; } }

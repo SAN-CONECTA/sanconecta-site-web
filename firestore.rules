@@ -7,7 +7,7 @@ rules_version = '2';
 //   empresas/{empresaId}                  dados da empresa cliente
 //   empresas/{empresaId}/itens/{itemId}   respostas das perguntas, guardadas por item de origem ("1.1" a "10.2"), chaves q01..q40
 //   empresas/{empresaId}/blocos/{codigo}  status, risco, nota 0 a 5, achados etc. de cada bloco das 3 rodadas (TI-01, AL-01, GE-01...)
-//   empresas/{empresaId}/gemi/{codigo}    diagnóstico rápido GEMI (15 perguntas, 1.1 a 3.5); campo modo da empresa: completo ou rapido
+//   empresas/{empresaId}/gemi/{codigo}    diagnóstico rápido GEMI (15 perguntas, 1.1 a 3.5); campo modo da empresa: completo, rapido ou levantamento
 //   empresas/{empresaId}/simulacao/atual  simulação de prejuízo por downtime (dados financeiros; equipe SAN grava; cliente só lê se liberado em membros.simulacao)
 //   empresas/{empresaId}/log/{logId}      registro de cada gravação (quem, quando, o que mudou); só a equipe SAN lê
 //   presenca/{email}                      último sinal de vida de cada pessoa (online agora, empresa e tela); só a equipe SAN lê
@@ -59,7 +59,7 @@ service cloud.firestore {
 
     // Códigos dos blocos: TI-01..TI-10 (com sufixo A a C), AL-01..AL-09 e GE-01..GE-09.
     function blocoIdOk(id) {
-      return id == 'GEMI' || id == 'SIMULACAO' || id == 'DLP' || id.matches('^(TI-(0[1-9]|10)[A-C]?|AL-0[1-9]|GE-0[1-9])$');
+      return id == 'GEMI' || id == 'SIMULACAO' || id == 'DLP' || id == 'LEV' || id.matches('^(TI-(0[1-9]|10)[A-C]?|AL-0[1-9]|GE-0[1-9])$');
     }
 
     // Exige, no mesmo lote da gravação, um registro novo no log feito por quem está gravando (uma única leitura).
@@ -76,6 +76,71 @@ service cloud.firestore {
 
     function shortStr(v, max) {
       return v is string && v.size() <= max;
+    }
+
+    // Fase de Levantamento (v1.25): lev/{critério}. Chaves e tamanhos gerados de levDados.js.
+    function levNv(n, k) {
+      return !(k in n) || n[k] in ['', '0', '1', '2', '3', '4', '5', 'NA', 'NV'];
+    }
+
+    function levR2(r) {
+      return r.keys().hasOnly(['c_resp', 'c_obs', 'c_val', 'r1_e', 'r1_j', 'r2_e', 'r2_j'])
+        && dlpOpt(r, 'c_resp', 10)
+        && dlpOpt(r, 'c_obs', 2000)
+        && dlpOpt(r, 'c_val', 1)
+        && dlpOpt(r, 'r1_e', 10)
+        && dlpOpt(r, 'r1_j', 2000)
+        && dlpOpt(r, 'r2_e', 10)
+        && dlpOpt(r, 'r2_j', 2000);
+    }
+
+    function levR6(r) {
+      return r.keys().hasOnly(['c_resp', 'c_obs', 'c_val', 'r1_e', 'r1_j', 'r2_e', 'r2_j', 'r3_e', 'r3_j', 'r4_e', 'r4_j', 'r5_e', 'r5_j', 'r6_e', 'r6_j'])
+        && dlpOpt(r, 'c_resp', 10)
+        && dlpOpt(r, 'c_obs', 2000)
+        && dlpOpt(r, 'c_val', 1)
+        && dlpOpt(r, 'r1_e', 10)
+        && dlpOpt(r, 'r1_j', 2000)
+        && dlpOpt(r, 'r2_e', 10)
+        && dlpOpt(r, 'r2_j', 2000)
+        && dlpOpt(r, 'r3_e', 10)
+        && dlpOpt(r, 'r3_j', 2000)
+        && dlpOpt(r, 'r4_e', 10)
+        && dlpOpt(r, 'r4_j', 2000)
+        && dlpOpt(r, 'r5_e', 10)
+        && dlpOpt(r, 'r5_j', 2000)
+        && dlpOpt(r, 'r6_e', 10)
+        && dlpOpt(r, 'r6_j', 2000);
+    }
+
+    function levN2(n) {
+      return n.keys().hasOnly(['r1', 'r2'])
+        && levNv(n, 'r1')
+        && levNv(n, 'r2');
+    }
+
+    function levN6(n) {
+      return n.keys().hasOnly(['r1', 'r2', 'r3', 'r4', 'r5', 'r6'])
+        && levNv(n, 'r1')
+        && levNv(n, 'r2')
+        && levNv(n, 'r3')
+        && levNv(n, 'r4')
+        && levNv(n, 'r5')
+        && levNv(n, 'r6');
+    }
+
+    function levCritOk(cid) {
+      return cid in ['D0101', 'D0102', 'D0103', 'D0104', 'D0201', 'D0202', 'D0203', 'D0204', 'D0301', 'D0302', 'D0303', 'D0304', 'D0401', 'D0402', 'D0403', 'D0404', 'D0501', 'D0502', 'D0503', 'D0504', 'D0601', 'D0602', 'D0603', 'D0604', 'D0701', 'D0702', 'D0703', 'D0704', 'D0801', 'D0802', 'D0803', 'D0804'];
+    }
+
+    function levROk(cid, r) {
+      return r is map
+        && ((cid == 'D0604' && levR6(r)) || (cid != 'D0604' && levR2(r)));
+    }
+
+    function levNOk(cid, n) {
+      return n is map
+        && ((cid == 'D0604' && levN6(n)) || (cid != 'D0604' && levN2(n)));
     }
 
     // Levantamento DLP (v1.22): respostas por seção em dlp/{s1..s7}. Chaves e tamanhos gerados de dlpDados.js.
@@ -402,7 +467,7 @@ service cloud.firestore {
         && shortStr(request.resource.data.inicio, 10)
         && shortStr(request.resource.data.prazo, 10)
         && request.resource.data.arquivada is bool
-        && (!('modo' in request.resource.data) || request.resource.data.modo in ['completo', 'rapido'])
+        && (!('modo' in request.resource.data) || request.resource.data.modo in ['completo', 'rapido', 'levantamento'])
         && request.resource.data.criadoEm == request.time
         && request.resource.data.criadoPor == me();
 
@@ -414,7 +479,7 @@ service cloud.firestore {
         && shortStr(request.resource.data.inicio, 10)
         && shortStr(request.resource.data.prazo, 10)
         && request.resource.data.arquivada is bool
-        && (!('modo' in request.resource.data) || request.resource.data.modo in ['completo', 'rapido'])
+        && (!('modo' in request.resource.data) || request.resource.data.modo in ['completo', 'rapido', 'levantamento'])
         && request.resource.data.criadoEm == resource.data.criadoEm
         && request.resource.data.criadoPor == resource.data.criadoPor
         && request.resource.data.atualizadoEm == request.time
@@ -573,6 +638,38 @@ service cloud.firestore {
           && (!('s5' in request.resource.data.n) || shortStr(request.resource.data.n.s5, 4000))
           && (!('s6' in request.resource.data.n) || shortStr(request.resource.data.n.s6, 4000))
           && (!('s7' in request.resource.data.n) || shortStr(request.resource.data.n.s7, 4000))
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.updatedBy == me()
+          && logOk(emp);
+
+        allow delete: if isStaff()
+          && get(/databases/$(database)/documents/empresas/$(emp)).data.arquivada == true;
+      }
+
+      // Fase de Levantamento (v1.25): um documento por critério (D0101..D0804). `r` = respostas do cliente e da SAN (pergunta central,
+      // evidência e justificativa de cada requisito); `n` = notas 0 a 5, NA ou NV, que só a equipe SAN grava (o cliente pode ler).
+      match /lev/{cid} {
+        allow read: if isStaff() || isMember(emp);
+
+        allow create: if (isStaff() || (isEditor(emp) && empAtiva(emp)))
+          && levCritOk(cid)
+          && request.resource.data.keys().hasOnly(['r', 'n', 'updatedAt', 'updatedBy', 'logId'])
+          && request.resource.data.keys().hasAll(['updatedAt', 'updatedBy', 'logId'])
+          && request.resource.data.keys().hasAny(['r', 'n'])
+          && (!('r' in request.resource.data) || levROk(cid, request.resource.data.r))
+          && (!('n' in request.resource.data) || (isStaff() && levNOk(cid, request.resource.data.n)))
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.updatedBy == me()
+          && logOk(emp);
+
+        allow update: if (isStaff() || (isEditor(emp) && empAtiva(emp)))
+          && levCritOk(cid)
+          && request.resource.data.keys().hasOnly(['r', 'n', 'updatedAt', 'updatedBy', 'logId'])
+          && request.resource.data.keys().hasAll(['updatedAt', 'updatedBy', 'logId'])
+          && request.resource.data.keys().hasAny(['r', 'n'])
+          && (!('r' in request.resource.data) || levROk(cid, request.resource.data.r))
+          && (!('n' in request.resource.data) || levNOk(cid, request.resource.data.n))
+          && (isStaff() || request.resource.data.get('n', {}) == resource.data.get('n', {}))
           && request.resource.data.updatedAt == request.time
           && request.resource.data.updatedBy == me()
           && logOk(emp);
