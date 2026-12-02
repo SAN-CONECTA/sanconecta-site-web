@@ -21,7 +21,7 @@ export function DadosEmpresa({ emp, email }) {
     inicio: emp.inicio || '',
     prazo: emp.prazo || '',
     arquivada: !!emp.arquivada,
-    modo: emp.modo === 'rapido' ? 'rapido' : 'completo',
+    modo: emp.modo === 'rapido' || emp.modo === 'levantamento' ? emp.modo : 'completo',
   })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState({ kind: '', text: '' })
@@ -87,6 +87,7 @@ export function DadosEmpresa({ emp, email }) {
           <select value={f.modo} onChange={set('modo')}>
             <option value="completo">Fase Aprofundada de Estudo: 3 rodadas, 29 blocos e 704 perguntas de campo</option>
             <option value="rapido">Fase Inicial de Estudo: 15 perguntas, nota 0 a 4, alertas e faixa de classificação</option>
+            <option value="levantamento">Fase de Levantamento: 32 perguntas centrais e 68 requisitos, nota 0 a 5, IMT e alertas</option>
           </select>
           <span className="dg-muted dg-small">Trocar o tipo só muda o que aparece na tela. Nada que já foi gravado é apagado.</span>
         </label>

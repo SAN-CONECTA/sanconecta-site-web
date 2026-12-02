@@ -70,6 +70,7 @@ function NovaEmpresa({ email, onCreated, onCancel }) {
           <select value={f.modo} onChange={set('modo')}>
             <option value="completo">Fase Aprofundada de Estudo: 3 rodadas, 29 blocos e 704 perguntas de campo</option>
             <option value="rapido">Fase Inicial de Estudo: 15 perguntas, nota 0 a 4, alertas e faixa de classificação</option>
+            <option value="levantamento">Fase de Levantamento: 32 perguntas centrais e 68 requisitos, nota 0 a 5, IMT e alertas</option>
           </select>
         </label>
         {err && <p className="dg-err" role="alert">{err}</p>}
@@ -93,8 +94,9 @@ async function excluirEmpresa(emp) {
   const gemi = await getDocs(collection(db, 'empresas', emp.id, 'gemi'))
   const sims = await getDocs(collection(db, 'empresas', emp.id, 'simulacao'))
   const dlps = await getDocs(collection(db, 'empresas', emp.id, 'dlp'))
+  const levs = await getDocs(collection(db, 'empresas', emp.id, 'lev'))
   const membros = await getDocs(query(collection(db, 'membros'), where('empresaId', '==', emp.id)))
-  const refs = [...itens.docs.map((d) => d.ref), ...logs.docs.map((d) => d.ref), ...blocos.docs.map((d) => d.ref), ...gemi.docs.map((d) => d.ref), ...sims.docs.map((d) => d.ref), ...dlps.docs.map((d) => d.ref), ...membros.docs.map((d) => d.ref), doc(db, 'empresas', emp.id)]
+  const refs = [...itens.docs.map((d) => d.ref), ...logs.docs.map((d) => d.ref), ...blocos.docs.map((d) => d.ref), ...gemi.docs.map((d) => d.ref), ...sims.docs.map((d) => d.ref), ...dlps.docs.map((d) => d.ref), ...levs.docs.map((d) => d.ref), ...membros.docs.map((d) => d.ref), doc(db, 'empresas', emp.id)]
   for (let i = 0; i < refs.length; i += LOTE) {
     const batch = writeBatch(db)
     refs.slice(i, i + LOTE).forEach((r) => batch.delete(r))
@@ -119,7 +121,7 @@ function ExcluirEmpresa({ emp, onClose }) {
         })
         return m
       }
-      exportCsv(emp, await mapa('blocos'), await mapa('itens'), await mapa('gemi'))
+      exportCsv(emp, await mapa('blocos'), await mapa('itens'), await mapa('gemi'), await mapa('lev'))
     } catch (er) {
       setErr(errMsg(er))
     }
@@ -212,7 +214,7 @@ export default function EmpresasAdmin({ email }) {
               <strong>{e.nome}</strong>
               <p className="dg-muted dg-small">
                 {e.cnpj ? `CNPJ ${e.cnpj}` : 'CNPJ não informado'}
-                {` · ${e.modo === 'rapido' ? 'Fase Inicial de Estudo' : 'Fase Aprofundada de Estudo'}`}
+                {` · ${e.modo === 'rapido' ? 'Fase Inicial de Estudo' : e.modo === 'levantamento' ? 'Fase de Levantamento' : 'Fase Aprofundada de Estudo'}`}
                 {e.prazo ? ` · prazo ${fmtD(e.prazo)}` : ''}
                 {e.responsavel ? ` · ${e.responsavel}` : ''}
                 {e.arquivada ? ' · arquivada' : ''}

@@ -2,6 +2,8 @@ import { BLOCOS, EVID, RISK, RODADAS, STATUS, evKey, labelOf, mtKey, rkKey } fro
 import { dataOf, respOf } from './calc'
 import { GEMI_QUESTOES } from './gemiDados'
 import { gemiNota, gemiOpcoesTxt } from './gemiCalc'
+import { LEV_CRITS, LEV_DIMS, LEV_EVID, LEV_RESP } from './levDados'
+import { levNotaRaw, levR } from './levCalc'
 import { fmtD, fmtTs } from './util'
 
 const labelOfR = (k) => (RODADAS.find((r) => r.k === k) || {}).n || ''
@@ -12,7 +14,35 @@ function csvCell(v) {
   return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-export function exportCsv(emp, blocos, itens, gemi) {
+export function exportCsv(emp, blocos, itens, gemi, lev) {
+  if (emp.modo === 'levantamento') {
+    const head = ['Dimensão', 'Critério', 'Requisito', 'Descrição do requisito', 'Peso', 'Pergunta central', 'Resposta à pergunta central', 'Evidência', 'Evidência observada / justificativa', 'Nota (0-5, NA, NV)', 'Alerta crítico', 'Validar com a SAN']
+    const rows = []
+    LEV_CRITS.forEach((c) => {
+      const dim = (LEV_DIMS.find((d) => d.id === c.d) || {}).n || ''
+      c.reqs.forEach((r) => {
+        const n = levNotaRaw(lev, c.id, r.k)
+        const resp = levR(lev, c.id, 'c_resp')
+        const ev = levR(lev, c.id, `${r.k}_e`)
+        rows.push([
+          dim,
+          `${c.cod} ${c.t}`,
+          r.cod,
+          r.t,
+          r.p,
+          c.q,
+          (LEV_RESP.find((x) => x[0] === resp) || [])[1] || '',
+          (LEV_EVID.find((x) => x[0] === ev) || [])[1] || '',
+          levR(lev, c.id, `${r.k}_j`),
+          n,
+          r.p === 2 && /^[0-5]$/.test(n) && Number(n) < 2 ? 'CRÍTICO' : '',
+          levR(lev, c.id, 'c_val') === '1' ? 'Sim' : '',
+        ])
+      })
+    })
+    csvDownload(`levantamento-${emp.nome}`, head, rows)
+    return
+  }
   if (emp.modo === 'rapido') {
     const head = ['Fase', 'Código', 'Pergunta', 'Tipo', 'Peso', 'Nota (0-4)', 'Pontos', 'Opção escolhida', 'Resposta / observação', 'Atualizado em']
     const rows = GEMI_QUESTOES.map((q) => {
